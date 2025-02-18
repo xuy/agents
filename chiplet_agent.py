@@ -316,7 +316,9 @@ def main():
         1. First use @web_search to find the latest financial news about the company
         2. Then use @web_search again to find information about their products
         3. Also use @web_search to explore its competitors and potential challengers
-        3. Finally, use the information above, use @report tool to summarize the key information into a professional research report. Remember, you are generating a professional research report, not a list of facts from the web.
+        3. Finally, use the information above, use @report tool to summarize the key information 
+        into a professional research report. Remember, you are generating a professional research report, 
+        not a list of facts from the web.
         """).strip()
 
     chiplet_agent = ChipletCodeAgent(
