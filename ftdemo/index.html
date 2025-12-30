@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fourier Transform: Spinning Signal Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .explanation {
+            background: #f0f4ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+
+        .explanation p {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .controls {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        label {
+            font-weight: 600;
+            color: #555;
+            min-width: 180px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            min-width: 200px;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .value-display {
+            font-weight: bold;
+            color: #667eea;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .wave-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .visualizations {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        .viz-panel {
+            background: #fafafa;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .viz-panel h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            text-align: center;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .info-box {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .info-box strong {
+            color: #856404;
+        }
+
+        @media (max-width: 968px) {
+            .visualizations {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌀 Fourier Transform Visualization</h1>
+        <p class="subtitle">Watch your signal spin around a circle!</p>
+
+        <div class="explanation">
+            <p><strong>How it works:</strong></p>
+            <p>The Fourier Transform finds frequencies in your signal by "spinning" it around a circle at different rates:</p>
+            <p>1️⃣ Take your signal and wrap it around a circle at a specific frequency</p>
+            <p>2️⃣ Calculate the center of mass (average position) of the wrapped signal</p>
+            <p>3️⃣ If the center is far from origin, that frequency is strong in your signal!</p>
+            <p>4️⃣ Repeat for all frequencies to build the frequency spectrum</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-row">
+                    <label>Wrapping Frequency:</label>
+                    <input type="range" id="frequency" min="0" max="10" step="0.1" value="3">
+                    <span class="value-display" id="freq-value">3.0 Hz</span>
+                </div>
+                <div class="control-row">
+                    <label>Number of Sample Points:</label>
+                    <input type="range" id="samples" min="32" max="256" step="16" value="128">
+                    <span class="value-display" id="samples-value">128</span>
+                </div>
+                <div class="control-row">
+                    <label>Animation Speed:</label>
+                    <input type="range" id="speed" min="0" max="2" step="0.1" value="1">
+                    <span class="value-display" id="speed-value">1.0x</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Choose Signal:</label>
+                <div class="wave-buttons">
+                    <button class="wave-btn active" data-wave="sine">Single Sine (3 Hz)</button>
+                    <button class="wave-btn" data-wave="multi">Two Sines (2 Hz + 5 Hz)</button>
+                    <button class="wave-btn" data-wave="complex">Complex (1 + 3 + 7 Hz)</button>
+                    <button class="wave-btn" data-wave="square">Square Wave</button>
+                    <button class="wave-btn" data-wave="sawtooth">Sawtooth Wave</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="visualizations">
+            <div class="viz-panel">
+                <h2>📊 Time Domain Signal</h2>
+                <canvas id="signalCanvas" width="600" height="300"></canvas>
+            </div>
+
+            <div class="viz-panel">
+                <h2>🌀 Signal Wrapped Around Circle</h2>
+                <canvas id="circleCanvas" width="600" height="300"></canvas>
+                <div class="info-box">
+                    <strong>Center of Mass:</strong> <span id="centerMass">-</span>
+                </div>
+            </div>
+
+            <div class="viz-panel full-width">
+                <h2>📈 Frequency Spectrum (Magnitude)</h2>
+                <canvas id="spectrumCanvas" width="1200" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Canvas setup
+        const signalCanvas = document.getElementById('signalCanvas');
+        const circleCanvas = document.getElementById('circleCanvas');
+        const spectrumCanvas = document.getElementById('spectrumCanvas');
+
+        const signalCtx = signalCanvas.getContext('2d');
+        const circleCtx = circleCanvas.getContext('2d');
+        const spectrumCtx = spectrumCanvas.getContext('2d');
+
+        // Parameters
+        let numSamples = 128;
+        let wrappingFreq = 3.0;
+        let currentWave = 'sine';
+        let animationTime = 0;
+        let animationSpeed = 1.0;
+
+        // Signal generation functions
+        function generateSignal(type, N) {
+            const signal = [];
+            for (let n = 0; n < N; n++) {
+                const t = n / N;
+                let value = 0;
+
+                switch(type) {
+                    case 'sine':
+                        value = Math.sin(2 * Math.PI * 3 * t);
+                        break;
+                    case 'multi':
+                        value = Math.sin(2 * Math.PI * 2 * t) + 0.5 * Math.sin(2 * Math.PI * 5 * t);
+                        break;
+                    case 'complex':
+                        value = Math.sin(2 * Math.PI * 1 * t) +
+                                0.7 * Math.sin(2 * Math.PI * 3 * t) +
+                                0.4 * Math.sin(2 * Math.PI * 7 * t);
+                        break;
+                    case 'square':
+                        value = Math.sign(Math.sin(2 * Math.PI * 3 * t));
+                        break;
+                    case 'sawtooth':
+                        value = 2 * (t * 3 % 1) - 1;
+                        break;
+                }
+                signal.push(value);
+            }
+            return signal;
+        }
+
+        // DFT calculation
+        function calculateDFT(signal) {
+            const N = signal.length;
+            const spectrum = [];
+
+            for (let k = 0; k < N/2; k++) {
+                let real = 0;
+                let imag = 0;
+
+                for (let n = 0; n < N; n++) {
+                    const angle = -2 * Math.PI * k * n / N;
+                    real += signal[n] * Math.cos(angle);
+                    imag += signal[n] * Math.sin(angle);
+                }
+
+                real /= N;
+                imag /= N;
+
+                const magnitude = Math.sqrt(real * real + imag * imag);
+                spectrum.push({ magnitude, real, imag, frequency: k });
+            }
+
+            return spectrum;
+        }
+
+        // Calculate center of mass for a specific frequency
+        function calculateCenterOfMass(signal, freq) {
+            const N = signal.length;
+            let realSum = 0;
+            let imagSum = 0;
+
+            for (let n = 0; n < N; n++) {
+                const angle = -2 * Math.PI * freq * n / N;
+                realSum += signal[n] * Math.cos(angle);
+                imagSum += signal[n] * Math.sin(angle);
+            }
+
+            realSum /= N;
+            imagSum /= N;
+
+            const magnitude = Math.sqrt(realSum * realSum + imagSum * imagSum);
+            return { real: realSum, imag: imagSum, magnitude };
+        }
+
+        // Draw signal in time domain
+        function drawSignal(signal) {
+            const width = signalCanvas.width;
+            const height = signalCanvas.height;
+            const padding = 40;
+
+            signalCtx.clearRect(0, 0, width, height);
+
+            // Draw axes
+            signalCtx.strokeStyle = '#ccc';
+            signalCtx.lineWidth = 1;
+            signalCtx.beginPath();
+            signalCtx.moveTo(padding, height/2);
+            signalCtx.lineTo(width - padding, height/2);
+            signalCtx.stroke();
+
+            // Draw signal
+            signalCtx.strokeStyle = '#667eea';
+            signalCtx.lineWidth = 2;
+            signalCtx.beginPath();
+
+            const N = signal.length;
+            const maxVal = Math.max(...signal.map(Math.abs), 1);
+
+            for (let i = 0; i < N; i++) {
+                const x = padding + (i / (N - 1)) * (width - 2 * padding);
+                const y = height/2 - (signal[i] / maxVal) * (height/2 - padding);
+
+                if (i === 0) {
+                    signalCtx.moveTo(x, y);
+                } else {
+                    signalCtx.lineTo(x, y);
+                }
+            }
+
+            signalCtx.stroke();
+
+            // Labels
+            signalCtx.fillStyle = '#333';
+            signalCtx.font = '12px sans-serif';
+            signalCtx.fillText('Time →', width - padding - 30, height/2 + 20);
+            signalCtx.fillText('Amplitude', padding + 5, 20);
+        }
+
+        // Draw wrapped signal
+        function drawWrappedSignal(signal, freq) {
+            const width = circleCanvas.width;
+            const height = circleCanvas.height;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) / 2 - 50;
+
+            circleCtx.clearRect(0, 0, width, height);
+
+            // Draw circle
+            circleCtx.strokeStyle = '#ddd';
+            circleCtx.lineWidth = 2;
+            circleCtx.beginPath();
+            circleCtx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            circleCtx.stroke();
+
+            // Draw center
+            circleCtx.fillStyle = '#ccc';
+            circleCtx.beginPath();
+            circleCtx.arc(centerX, centerY, 3, 0, 2 * Math.PI);
+            circleCtx.fill();
+
+            const N = signal.length;
+            const maxVal = Math.max(...signal.map(Math.abs), 1);
+
+            // Draw wrapped path
+            circleCtx.strokeStyle = 'rgba(102, 126, 234, 0.6)';
+            circleCtx.lineWidth = 2;
+            circleCtx.beginPath();
+
+            for (let i = 0; i < N; i++) {
+                const angle = -2 * Math.PI * freq * i / N + animationTime;
+                const r = radius * (1 + signal[i] / maxVal * 0.5);
+                const x = centerX + r * Math.cos(angle);
+                const y = centerY + r * Math.sin(angle);
+
+                if (i === 0) {
+                    circleCtx.moveTo(x, y);
+                } else {
+                    circleCtx.lineTo(x, y);
+                }
+            }
+
+            circleCtx.stroke();
+
+            // Draw points
+            circleCtx.fillStyle = 'rgba(102, 126, 234, 0.4)';
+            for (let i = 0; i < N; i += Math.max(1, Math.floor(N / 64))) {
+                const angle = -2 * Math.PI * freq * i / N + animationTime;
+                const r = radius * (1 + signal[i] / maxVal * 0.5);
+                const x = centerX + r * Math.cos(angle);
+                const y = centerY + r * Math.sin(angle);
+
+                circleCtx.beginPath();
+                circleCtx.arc(x, y, 2, 0, 2 * Math.PI);
+                circleCtx.fill();
+            }
+
+            // Calculate and draw center of mass
+            const com = calculateCenterOfMass(signal, freq);
+            const comX = centerX + com.real * radius * 2;
+            const comY = centerY - com.imag * radius * 2;
+
+            // Draw line from center to COM
+            circleCtx.strokeStyle = '#ff6b6b';
+            circleCtx.lineWidth = 2;
+            circleCtx.beginPath();
+            circleCtx.moveTo(centerX, centerY);
+            circleCtx.lineTo(comX, comY);
+            circleCtx.stroke();
+
+            // Draw COM point
+            circleCtx.fillStyle = '#ff6b6b';
+            circleCtx.beginPath();
+            circleCtx.arc(comX, comY, 6, 0, 2 * Math.PI);
+            circleCtx.fill();
+
+            // Label
+            circleCtx.fillStyle = '#333';
+            circleCtx.font = 'bold 12px sans-serif';
+            circleCtx.fillText('Center of Mass', comX + 10, comY - 10);
+
+            // Update center of mass display
+            document.getElementById('centerMass').textContent =
+                `Magnitude: ${com.magnitude.toFixed(4)} | Real: ${com.real.toFixed(4)} | Imag: ${com.imag.toFixed(4)}`;
+        }
+
+        // Draw spectrum
+        function drawSpectrum(spectrum) {
+            const width = spectrumCanvas.width;
+            const height = spectrumCanvas.height;
+            const padding = 50;
+
+            spectrumCtx.clearRect(0, 0, width, height);
+
+            // Draw axes
+            spectrumCtx.strokeStyle = '#ccc';
+            spectrumCtx.lineWidth = 1;
+            spectrumCtx.beginPath();
+            spectrumCtx.moveTo(padding, height - padding);
+            spectrumCtx.lineTo(width - padding, height - padding);
+            spectrumCtx.moveTo(padding, height - padding);
+            spectrumCtx.lineTo(padding, padding);
+            spectrumCtx.stroke();
+
+            // Find max magnitude for scaling
+            const maxMag = Math.max(...spectrum.map(s => s.magnitude), 0.1);
+
+            // Draw bars
+            const barWidth = (width - 2 * padding) / spectrum.length;
+
+            for (let i = 0; i < spectrum.length; i++) {
+                const barHeight = (spectrum[i].magnitude / maxMag) * (height - 2 * padding);
+                const x = padding + i * barWidth;
+                const y = height - padding - barHeight;
+
+                // Highlight current frequency
+                if (Math.abs(spectrum[i].frequency - wrappingFreq) < 0.5) {
+                    spectrumCtx.fillStyle = '#ff6b6b';
+                } else {
+                    spectrumCtx.fillStyle = '#667eea';
+                }
+
+                spectrumCtx.fillRect(x, y, barWidth - 1, barHeight);
+            }
+
+            // Labels
+            spectrumCtx.fillStyle = '#333';
+            spectrumCtx.font = '12px sans-serif';
+            spectrumCtx.fillText('Frequency (Hz) →', width - padding - 80, height - padding + 25);
+            spectrumCtx.save();
+            spectrumCtx.translate(padding - 30, padding + 50);
+            spectrumCtx.rotate(-Math.PI / 2);
+            spectrumCtx.fillText('Magnitude →', 0, 0);
+            spectrumCtx.restore();
+
+            // Frequency markers
+            for (let i = 0; i < 11; i++) {
+                const freq = i;
+                const x = padding + (freq / 10) * (width - 2 * padding) * (spectrum.length / (numSamples/2));
+                if (x < width - padding) {
+                    spectrumCtx.fillText(freq.toString(), x - 5, height - padding + 20);
+                }
+            }
+        }
+
+        // Main render function
+        function render() {
+            const signal = generateSignal(currentWave, numSamples);
+            const spectrum = calculateDFT(signal);
+
+            drawSignal(signal);
+            drawWrappedSignal(signal, wrappingFreq);
+            drawSpectrum(spectrum);
+        }
+
+        // Animation loop
+        function animate() {
+            animationTime += 0.02 * animationSpeed;
+            render();
+            requestAnimationFrame(animate);
+        }
+
+        // Event listeners
+        document.getElementById('frequency').addEventListener('input', (e) => {
+            wrappingFreq = parseFloat(e.target.value);
+            document.getElementById('freq-value').textContent = wrappingFreq.toFixed(1) + ' Hz';
+            render();
+        });
+
+        document.getElementById('samples').addEventListener('input', (e) => {
+            numSamples = parseInt(e.target.value);
+            document.getElementById('samples-value').textContent = numSamples;
+            render();
+        });
+
+        document.getElementById('speed').addEventListener('input', (e) => {
+            animationSpeed = parseFloat(e.target.value);
+            document.getElementById('speed-value').textContent = animationSpeed.toFixed(1) + 'x';
+        });
+
+        document.querySelectorAll('.wave-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.wave-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                currentWave = e.target.dataset.wave;
+                render();
+            });
+        });
+
+        // Initialize
+        render();
+        animate();
+    </script>
+</body>
+</html>
